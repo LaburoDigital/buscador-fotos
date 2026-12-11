@@ -1,0 +1,42 @@
+# Encontrá tus fotos (BuscadorFotos)
+
+Página estática para Juan y sus amigos. Eligen todas las fotos de un evento (partido, fiesta, viaje)
+y una o más fotos claras de una persona: la página muestra en qué fotos aparece. También separa
+todas las fotos en una carpeta por persona, aunque aparezca una sola vez (solo caras nítidas).
+Todo corre en el navegador: las fotos nunca salen del dispositivo y no hay servidor propio.
+
+## Límites que no se negocian
+
+- Busca solo dentro de las fotos que la persona elige. Nunca agregar búsqueda de caras en internet,
+  identificación de desconocidos ni nada que ponga nombre a una cara a partir de fuentes externas.
+- No subir fotos ni caras (ni embeddings) a ningún servidor.
+- Nunca escribir contraseñas ni tokens: el login de GitHub o Google lo hace Juan.
+
+## Cómo está armado
+
+- `index.html` + `css/estilos.css` + `js/app.js`: interfaz y estado (referencias, confirmadas, descartadas, personas).
+- `js/motor/trabajador.js` (Web Worker): abre la foto, detecta caras con YuNet, alinea a 112x112,
+  saca el embedding con SFace (promedio con la cara espejada) y mide calidad.
+  `detector.js`, `alineacion.js`, `reconocedor.js`, `calidad.js` son cada etapa.
+- `js/agrupador.js`: DBSCAN sobre caras buenas (similitud >= 0.5, nunca dos caras de la misma foto juntas),
+  después suma las dudosas a un grupo si se parecen >= 0.55, y las sueltas quedan como persona propia.
+- `js/fuentes/`: de dónde salen las fotos. Toda fuente devuelve `[{ nombre, ruta, archivo: Blob }]`
+  y la página la pasa a `cargarFotos(lista)` en `app.js`. Hoy existe `local.js`; Drive va en `drive.js`
+  (ver `docs/extender.md`).
+- `js/guardar.js`: guarda en carpeta (File System Access) o ZIP con fflate.
+- `vendor/`: onnxruntime-web 1.20.1 (wasm) y fflate. `modelos/`: YuNet 2026may (MIT) y SFace 2021dec (Apache 2.0),
+  a SFace se le sacaron las initializers de las entradas (mismo resultado, sin advertencias).
+- Umbrales de calidad: nitidez (varianza del Laplaciano) >= 60, desvío de perfil <= 0.45, distancia entre ojos >= 24 px.
+  "Seguras" desde la exigencia elegida (36 a 70, por defecto 48); "posibles" desde 0.36.
+
+Necesita servirse por HTTP (módulos y worker): abrir con doble clic no funciona.
+Local: `python -m http.server 8000` en esta carpeta y entrar a http://localhost:8000.
+
+## Cómo trabajar con Juan
+
+- Respuestas cortas y directas, en español rioplatense, sin relleno. Marcar certeza: [Cierto], [Probable], [Adivinando].
+- Antes de construir algo nuevo, charlarlo y definirlo; recién después programarlo.
+- Al cambiar algo, proponer también qué sacar o unificar para no dejar código muerto.
+- Diseño: sobrio, sin emojis, nada llamativo.
+- Publicar o hacer público algo (repo, Pages, OAuth) solo con su OK explícito.
+- Probar en el navegador después de cada cambio (34 fotos de prueba: ~30 s, 98 caras).

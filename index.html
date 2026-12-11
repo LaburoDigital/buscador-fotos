@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Encontrá tus fotos</title>
+  <meta name="description" content="Encontrá en qué fotos de un partido, una fiesta o un viaje aparece alguien, con una foto de su cara. Todo se procesa en tu dispositivo.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%231e4a38%22/%3E%3Cpath d=%22M16 4v24%22 stroke=%22%23f6f8f4%22 stroke-width=%222%22/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+  <header class="cabecera">
+    <div class="contenedor">
+      <h1>Encontrá tus fotos</h1>
+      <p class="cabecera__texto">Subí las fotos de un partido, una fiesta o un viaje y una foto clara de la persona: te muestra en cuáles aparece. Las fotos no salen de tu dispositivo.</p>
+    </div>
+  </header>
+
+  <main class="contenedor disposicion">
+    <section class="pasos" aria-label="Pasos">
+      <section class="paso" id="paso-fotos">
+        <h2><span class="paso__numero">1</span> Todas las fotos</h2>
+        <div class="soltar" id="zona-soltar">
+          <p id="texto-soltar">Arrastrá la carpeta acá, o elegí:</p>
+          <div class="botones">
+            <label class="boton boton--principal">
+              <input type="file" id="elegir-fotos" accept="image/*" multiple hidden>
+              Elegir fotos
+            </label>
+            <label class="boton" id="boton-carpeta">
+              <input type="file" id="elegir-carpeta" webkitdirectory multiple hidden>
+              Elegir carpeta
+            </label>
+          </div>
+        </div>
+        <div class="progreso" id="progreso" hidden>
+          <div class="progreso__barra"><div class="progreso__relleno" id="progreso-relleno"></div></div>
+          <p class="progreso__texto" id="progreso-texto" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <section class="paso" id="paso-persona">
+        <h2><span class="paso__numero">2</span> Persona a buscar</h2>
+        <p class="nota">Una foto donde la cara se vea bien. Podés sumar varias (de frente, de costado) para que encuentre más.</p>
+        <div class="referencias" id="referencias"></div>
+        <label class="boton boton--principal" id="boton-referencia">
+          <input type="file" id="elegir-referencia" accept="image/*" hidden>
+          Agregar foto de la persona
+        </label>
+        <p class="aviso" id="aviso-referencia" role="status" hidden></p>
+      </section>
+
+      <section class="paso" id="paso-separar">
+        <h2><span class="paso__numero">3</span> Separar por personas</h2>
+        <p class="nota">Arma una carpeta por cada persona que aparece con la cara clara, aunque sea en una sola foto.</p>
+        <button class="boton" id="boton-separar" disabled>Separar por personas</button>
+      </section>
+    </section>
+
+    <section class="resultados" id="resultados" aria-live="polite">
+      <div class="vacio" id="vacio">
+        <p class="vacio__titulo">Todavía no hay resultados</p>
+        <p>Elegí las fotos y agregá una foto de la persona para empezar.</p>
+      </div>
+
+      <div id="busqueda" hidden>
+        <div class="resultados__cabecera">
+          <h2 id="titulo-resultados">Resultados</h2>
+          <div class="exigencia">
+            <label for="exigencia">Exigencia</label>
+            <input type="range" id="exigencia" min="36" max="70" value="48">
+            <output id="exigencia-valor" for="exigencia">48</output>
+          </div>
+        </div>
+        <h3 class="subtitulo">Seguras <span id="cuenta-seguras"></span></h3>
+        <div class="grilla" id="grilla-seguras"></div>
+        <h3 class="subtitulo">Posibles <span id="cuenta-posibles"></span></h3>
+        <p class="nota">Se parecen pero no tanto. Tocá una y confirmá si es o no.</p>
+        <div class="grilla" id="grilla-posibles"></div>
+        <div class="acciones">
+          <button class="boton boton--principal" id="descargar-seguras" disabled>Descargar fotos</button>
+        </div>
+      </div>
+
+      <div id="personas" hidden>
+        <div class="resultados__cabecera">
+          <h2>Personas <span id="cuenta-personas"></span></h2>
+          <button class="boton boton--texto" id="volver-busqueda">Volver a la búsqueda</button>
+        </div>
+        <p class="nota">Podés cambiarle el nombre a cada carpeta antes de guardar. Una foto con varias personas va a la carpeta de cada una.</p>
+        <div class="acciones acciones--arriba">
+          <button class="boton boton--principal" id="guardar-carpeta" hidden>Guardar en una carpeta</button>
+          <button class="boton" id="descargar-zip">Descargar ZIP</button>
+        </div>
+        <div class="personas" id="lista-personas"></div>
+      </div>
+    </section>
+  </main>
+
+  <dialog class="dialogo" id="dialogo-caras">
+    <h2>¿Cuál es la persona?</h2>
+    <p class="nota">Esta foto tiene varias caras. Tocá la que querés buscar.</p>
+    <div class="caras-elegir" id="caras-elegir"></div>
+    <form method="dialog"><button class="boton boton--texto">Cancelar</button></form>
+  </dialog>
+
+  <dialog class="dialogo dialogo--foto" id="dialogo-foto">
+    <figure class="foto-grande">
+      <div class="foto-grande__marco" id="foto-grande-marco"></div>
+      <figcaption id="foto-grande-texto"></figcaption>
+    </figure>
+    <div class="botones">
+      <button class="boton boton--principal" id="es-la-persona">Es esta persona</button>
+      <button class="boton" id="no-es">No es</button>
+      <form method="dialog"><button class="boton boton--texto">Cerrar</button></form>
+    </div>
+  </dialog>
+
+  <footer class="pie contenedor">
+    <p>Usa los modelos YuNet y SFace de OpenCV. Nada se sube a internet: todo pasa en este navegador.</p>
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
