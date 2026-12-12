@@ -1,6 +1,7 @@
 // Pagina: une las fuentes de fotos, el motor (en un hilo aparte) y la interfaz.
 
 import { desdeArchivos, desdeArrastre } from './fuentes/local.js';
+import { driveConfigurado, precargarDrive, permisoVencido, pedirPermiso, elegirDeDrive } from './fuentes/drive.js';
 import { similitudCoseno } from './motor/reconocedor.js';
 import { esBuena } from './motor/calidad.js';
 import { agrupar } from './agrupador.js';
@@ -17,6 +18,8 @@ const estado = {
   confirmadas: new Set(),
   descartadas: new Set(),
   personas: [],
+  porBajar: 0,           // fotos de Drive que todavia se estan bajando
+  fallasDrive: 0,
 };
 
 // ---------- Motor: 1 o 2 hilos que analizan fotos ----------
@@ -79,6 +82,45 @@ if (!('webkitdirectory' in document.createElement('input')) || matchMedia('(poin
   $('boton-carpeta').hidden = true;   // en celulares se eligen varias fotos de una
   $('texto-soltar').textContent = 'Elegí todas las fotos:';
 }
+// Google Drive: las librerias de Google se cargan al acercarse al boton, no antes.
+const botonDrive = $('boton-drive');
+botonDrive.hidden = !driveConfigurado();
+for (const evento of ['pointerenter', 'focus', 'touchstart']) {
+  botonDrive.addEventListener(evento, () => precargarDrive().catch(() => {}), { once: true, passive: true });
+}
+botonDrive.addEventListener('click', async () => {
+  try {
+    if (permisoVencido()) { await precargarDrive(); await pedirPermiso(); }
+    await elegirDeDrive({
+      avisar: (texto) => mostrarProgreso(texto, 0),
+      alEmpezar: (n) => { estado.porBajar += n; actualizar(); },
+      alLlegar: (foto) => { estado.porBajar--; cargarFotos([foto]); },
+      alFallar: () => { estado.porBajar--; estado.fallasDrive++; actualizar(); },
+    });
+  } catch (error) {
+    mostrarProgreso(mensajeDrive(error), 0);
+  }
+});
+
+function mensajeDrive(error) {
+  return {
+    'sin-google': 'No se pudo conectar con Google. Revisá la conexión y probá de nuevo.',
+    'ventana-bloqueada': 'El navegador bloqueó la ventana de Google. Tocá de nuevo el botón.',
+    'sin-permiso': 'Sin permiso de Google Drive no se pueden traer las fotos.',
+    'permiso-vencido': 'El permiso de Drive venció. Tocá de nuevo el botón.',
+  }[error.message] || 'No se pudieron traer las fotos de Drive. Probá de nuevo.';
+}
+
+// Las fotos de Drive se guardan en original y para bajarlas hace falta el permiso vigente.
+// Se pide desde el mismo clic (si no, el navegador bloquea la ventana) y se vuelve a tocar.
+function faltaPermisoDrive(fotos) {
+  if (!fotos.some((f) => f.original) || !permisoVencido()) return false;
+  pedirPermiso()
+    .then(() => mostrarProgreso('Listo, ya hay permiso de Drive. Tocá de nuevo para guardar.', 1))
+    .catch((error) => mostrarProgreso(mensajeDrive(error), 0));
+  return true;
+}
+
 const zona = $('zona-soltar');
 zona.addEventListener('dragover', (e) => { e.preventDefault(); zona.classList.add('soltar--activa'); });
 zona.addEventListener('dragleave', () => zona.classList.remove('soltar--activa'));
@@ -114,7 +156,7 @@ function mostrarProgreso(texto, fraccion) {
 }
 
 function actualizarProgreso() {
-  const total = estado.fotos.length;
+  const total = estado.fotos.length + estado.porBajar;
   if (!total) return;
   const listas = estado.fotos.filter((f) => f.listo).length;
   const errores = estado.fotos.filter((f) => f.error === 'formato').length;
@@ -122,6 +164,8 @@ function actualizarProgreso() {
   let texto = listas < total
     ? `Analizando ${listas} de ${total} fotos. ${caras} caras encontradas.`
     : `${total} fotos analizadas, ${caras} caras encontradas.`;
+  if (estado.porBajar) texto += ` Bajando de Drive: faltan ${estado.porBajar}.`;
+  if (estado.fallasDrive) texto += ` ${estado.fallasDrive} de Drive no se pudieron bajar.`;
   if (errores) texto += ` ${errores} no se pudieron leer (por ejemplo HEIC fuera de Safari): convertilas a JPG.`;
   mostrarProgreso(texto, listas / total);
   $('boton-separar').disabled = listas < total || caras === 0;
@@ -257,6 +301,7 @@ $('no-es').addEventListener('click', () => {
 
 $('descargar-seguras').addEventListener('click', () => {
   const fotos = clasificar().seguras.map((s) => s.foto);
+  if (faltaPermisoDrive(fotos)) return;
   descargarZip([{ carpeta: '', fotos }], 'fotos-encontradas.zip');
 });
 
@@ -302,9 +347,14 @@ function carpetasDePersonas() {
     fotos: [...p.fotos].map((id) => estado.fotos[id]),
   }));
 }
-$('descargar-zip').addEventListener('click', () => descargarZip(carpetasDePersonas(), 'fotos-por-persona.zip'));
+const fotosDePersonas = () => estado.personas.flatMap((p) => [...p.fotos].map((id) => estado.fotos[id]));
+$('descargar-zip').addEventListener('click', () => {
+  if (!faltaPermisoDrive(fotosDePersonas())) descargarZip(carpetasDePersonas(), 'fotos-por-persona.zip');
+});
 $('guardar-carpeta').hidden = !puedeGuardarEnCarpeta();
-$('guardar-carpeta').addEventListener('click', () => guardarEnCarpeta(carpetasDePersonas()));
+$('guardar-carpeta').addEventListener('click', () => {
+  if (!faltaPermisoDrive(fotosDePersonas())) guardarEnCarpeta(carpetasDePersonas());
+});
 
 // ---------- Dibujo general ----------
 let pendiente = false;

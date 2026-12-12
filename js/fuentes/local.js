@@ -1,7 +1,7 @@
 // Fuente de fotos: archivos elegidos desde el dispositivo (carpeta, varias fotos o arrastrar).
 //
 // Toda fuente devuelve una lista de objetos { nombre, ruta, archivo } donde `archivo`
-// es un Blob/File. Para sumar Google Drive u otra fuente, se escribe otro archivo en
+// es un Blob/File. Para sumar otra fuente (como drive.js), se escribe otro archivo en
 // esta carpeta que devuelva lo mismo (ver docs/extender.md). El resto de la pagina no cambia.
 
 const EXTENSIONES = /\.(jpe?g|png|webp|heic|heif|bmp|gif)$/i;

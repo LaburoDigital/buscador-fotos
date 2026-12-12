@@ -21,9 +21,11 @@ Todo corre en el navegador: las fotos nunca salen del dispositivo y no hay servi
 - `js/agrupador.js`: DBSCAN sobre caras buenas (similitud >= 0.5, nunca dos caras de la misma foto juntas),
   después suma las dudosas a un grupo si se parecen >= 0.55, y las sueltas quedan como persona propia.
 - `js/fuentes/`: de dónde salen las fotos. Toda fuente devuelve `[{ nombre, ruta, archivo: Blob }]`
-  y la página la pasa a `cargarFotos(lista)` en `app.js`. Hoy existe `local.js`; Drive va en `drive.js`
-  (ver `docs/extender.md`).
-- `js/guardar.js`: guarda en carpeta (File System Access) o ZIP con fflate.
+  y la página la pasa a `cargarFotos(lista)` en `app.js`. Hay dos fuentes: `local.js` y `drive.js`.
+  `drive.js` usa Google Picker con permiso `drive.file`, carga Google solo al acercarse al botón,
+  busca sobre la versión reducida (~2000 px) y agrega `original()` para guardar la foto original.
+  Los datos de Google Cloud están en `drive-config.js` (ver `docs/extender.md`).
+- `js/guardar.js`: guarda en carpeta (File System Access) o ZIP con fflate. Si la foto tiene `original()` (Drive), guarda eso.
 - `vendor/`: onnxruntime-web 1.20.1 (wasm) y fflate. `modelos/`: YuNet 2026may (MIT) y SFace 2021dec (Apache 2.0),
   a SFace se le sacaron las initializers de las entradas (mismo resultado, sin advertencias).
 - Umbrales de calidad: nitidez (varianza del Laplaciano) >= 60, desvío de perfil <= 0.45, distancia entre ojos >= 24 px.

@@ -1,9 +1,12 @@
 // Guardar resultados: una carpeta del dispositivo (Chrome/Edge en compu) o un ZIP (todos).
-// Siempre se copian los archivos originales tal cual; nunca se modifican.
+// Siempre se copian los archivos originales tal cual (los de Drive se bajan en original); nunca se modifican.
 
 import { Zip, ZipPassThrough } from '../vendor/fflate/fflate.mjs';
 
 export const puedeGuardarEnCarpeta = () => 'showDirectoryPicker' in window;
+
+// Las fotos de Drive se analizan reducidas: al guardar se baja la original.
+const contenido = (foto) => (foto.original ? foto.original() : foto.archivo);
 
 const limpiar = (nombre) => nombre.replace(/[\\/:*?"<>|]/g, '').trim() || 'Sin nombre';
 
@@ -33,7 +36,7 @@ export async function guardarEnCarpeta(carpetas) {
     for (let i = 0; i < fotos.length; i++) {
       const archivo = await dir.getFileHandle(nombres[i], { create: true });
       const escritura = await archivo.createWritable();
-      await escritura.write(fotos[i].archivo);
+      await escritura.write(await contenido(fotos[i]));
       await escritura.close();
     }
   }
@@ -48,7 +51,7 @@ export async function descargarZip(carpetas, nombreZip) {
     for (let i = 0; i < fotos.length; i++) {
       const entrada = new ZipPassThrough(carpeta ? `${limpiar(carpeta)}/${nombres[i]}` : nombres[i]);
       zip.add(entrada);
-      entrada.push(new Uint8Array(await fotos[i].archivo.arrayBuffer()), true);
+      entrada.push(new Uint8Array(await (await contenido(fotos[i])).arrayBuffer()), true);
     }
   }
   zip.end();
