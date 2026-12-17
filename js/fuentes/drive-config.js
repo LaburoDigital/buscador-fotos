@@ -7,4 +7,4 @@ export const NUMERO_PROYECTO = '909852382660';
 
 // PEGAR ACÁ la clave de API (Google Cloud > APIs y servicios > Credenciales), entre las comillas.
 // Mientras esté vacía, el botón "Desde Google Drive" no aparece.
-export const CLAVE_API = '';
+export const CLAVE_API = 'AIzaSyAuYLkQOKdo52OtRv7hCoUMVcmvSRT0wco';
