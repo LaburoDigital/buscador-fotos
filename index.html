@@ -38,6 +38,10 @@
           <div class="progreso__barra"><div class="progreso__relleno" id="progreso-relleno"></div></div>
           <p class="progreso__texto" id="progreso-texto" aria-live="polite"></p>
         </div>
+        <div class="cargadas" id="cargadas" hidden>
+          <div class="cargadas__grilla" id="cargadas-grilla"></div>
+          <button class="boton boton--texto" id="cargadas-mas" type="button" hidden></button>
+        </div>
       </section>
 
       <section class="paso" id="paso-persona">
@@ -55,6 +59,7 @@
         <h2><span class="paso__numero">3</span> Separar por personas</h2>
         <p class="nota">Arma una carpeta por cada persona que aparece con la cara clara, aunque sea en una sola foto.</p>
         <button class="boton" id="boton-separar" disabled>Separar por personas</button>
+        <p class="aviso" id="por-que-separar" role="status">Primero elegí las fotos.</p>
       </section>
     </section>
 

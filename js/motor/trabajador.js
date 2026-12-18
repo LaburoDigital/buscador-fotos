@@ -1,5 +1,7 @@
 // Trabajador: corre todo el motor en un hilo aparte para que la pagina no se trabe.
 // Recibe una foto y devuelve sus caras con embedding, medidas de calidad y miniaturas.
+// Si el navegador no tiene OffscreenCanvas en los hilos (Safari anterior a iOS 16.4),
+// app.js carga este mismo archivo en la pagina (plan B, ver HiloLocal) y usa `atender`.
 
 import * as ort from '../../vendor/ort/ort.wasm.min.mjs';
 import { detectar } from './detector.js';
@@ -15,6 +17,7 @@ const LADO_VISTA = 640;       // miniatura de la foto para mostrar en la pagina
 let detector, reconocedor;
 
 async function iniciar(base) {
+  if (typeof OffscreenCanvas === 'undefined') throw new Error('sin-offscreen');
   ort.env.logLevel = 'error';
   ort.env.wasm.wasmPaths = new URL('../../vendor/ort/', import.meta.url).href;
   ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
@@ -101,16 +104,20 @@ async function miniaturaFoto(imagen) {
   return lienzo.convertToBlob({ type: 'image/jpeg', quality: 0.85 });
 }
 
-self.onmessage = async ({ data }) => {
+export async function atender(data, responder) {
   try {
     if (data.tipo === 'iniciar') {
       await iniciar(data.base);
-      self.postMessage({ tipo: 'listo' });
+      responder({ tipo: 'listo' });
     } else if (data.tipo === 'analizar') {
       const resultado = await analizar(data.archivo);
-      self.postMessage({ tipo: 'resultado', id: data.id, resultado });
+      responder({ tipo: 'resultado', id: data.id, resultado });
     }
   } catch (error) {
-    self.postMessage({ tipo: 'error', id: data.id, motivo: error.message });
+    responder({ tipo: 'error', id: data.id, motivo: error.message });
   }
-};
+}
+
+if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
+  self.onmessage = ({ data }) => atender(data, (respuesta) => self.postMessage(respuesta));
+}

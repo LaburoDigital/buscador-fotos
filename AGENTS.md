@@ -18,6 +18,11 @@ Todo corre en el navegador: las fotos nunca salen del dispositivo y no hay servi
 - `js/motor/trabajador.js` (Web Worker): abre la foto, detecta caras con YuNet, alinea a 112x112,
   saca el embedding con SFace (promedio con la cara espejada) y mide calidad.
   `detector.js`, `alineacion.js`, `reconocedor.js`, `calidad.js` son cada etapa.
+  Plan B (`HiloLocal` en `app.js`): si el hilo no arranca (Safari sin OffscreenCanvas en hilos, iOS < 16.4,
+  o el WebKit de Playwright en Windows), el mismo `trabajador.js` corre en la página con un OffscreenCanvas
+  hecho sobre `<canvas>`. `__motor.planB` dice si se está usando.
+- En el paso 1 se ven las fotos cargadas (12 y "Ver las N fotos") con cuántas caras tiene cada una;
+  debajo de "Separar por personas" se dice por qué está gris; en el celular, al separar, la vista baja a las carpetas.
 - `js/agrupador.js`: DBSCAN sobre caras buenas (similitud >= 0.5, nunca dos caras de la misma foto juntas),
   después suma las dudosas a un grupo si se parecen >= 0.55, y las sueltas quedan como persona propia.
 - `js/fuentes/`: de dónde salen las fotos. Toda fuente devuelve `[{ nombre, ruta, archivo: Blob }]`

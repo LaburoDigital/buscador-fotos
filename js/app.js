@@ -23,6 +23,30 @@ const estado = {
 };
 
 // ---------- Motor: 1 o 2 hilos que analizan fotos ----------
+// Plan B: si el hilo aparte no puede arrancar (p. ej. Safari sin OffscreenCanvas en hilos),
+// el mismo motor corre en la pagina. Es mas lento y la pagina responde menos, pero anda.
+class HiloLocal {
+  constructor() {
+    if (typeof OffscreenCanvas === 'undefined') {
+      globalThis.OffscreenCanvas = class {
+        constructor(w, h) {
+          const lienzo = document.createElement('canvas');
+          lienzo.width = w; lienzo.height = h;
+          lienzo.convertToBlob = ({ type, quality } = {}) => new Promise((ok, mal) =>
+            lienzo.toBlob((blob) => (blob ? ok(blob) : mal(new Error('lienzo'))), type, quality));
+          return lienzo;
+        }
+      };
+    }
+    this.onmessage = null;
+    this.modulo = import('./motor/trabajador.js');
+  }
+  postMessage(data) {
+    this.modulo.then((m) => m.atender(data, (respuesta) => setTimeout(() => this.onmessage?.({ data: respuesta }))));
+  }
+  terminate() {}
+}
+
 class Motor {
   constructor() {
     const movil = matchMedia('(pointer: coarse)').matches;
@@ -30,12 +54,26 @@ class Motor {
     this.cola = [];
     this.esperando = new Map();
     this.contador = 0;
-    this.hilos = Array.from({ length: cantidad }, () => this.crearHilo());
-    this.listo = Promise.all(this.hilos.map((h) => h.listo));
+    this.hilos = [];
+    this.listo = this.arrancar(cantidad);
   }
 
-  crearHilo() {
-    const trabajador = new Worker(new URL('./motor/trabajador.js', import.meta.url), { type: 'module' });
+  async arrancar(cantidad) {
+    const nuevoHilo = () => { try { return new Worker(new URL('./motor/trabajador.js', import.meta.url), { type: 'module' }); } catch { return null; } };
+    let hilos = Array.from({ length: cantidad }, () => this.crearHilo(nuevoHilo() || new HiloLocal()));
+    try {
+      await Promise.all(hilos.map((h) => h.listo));
+    } catch {
+      for (const h of hilos) h.trabajador.terminate();
+      hilos = [this.crearHilo(new HiloLocal())];
+      this.planB = true;
+      await hilos[0].listo;
+    }
+    this.hilos = hilos;
+    this.siguiente();
+  }
+
+  crearHilo(trabajador) {
     const hilo = { trabajador, ocupado: false };
     hilo.listo = new Promise((ok, mal) => {
       trabajador.onmessage = ({ data }) => {
@@ -47,8 +85,9 @@ class Motor {
         data.tipo === 'resultado' ? pendiente.ok(data.resultado) : pendiente.mal(new Error(data.motivo));
         this.siguiente();
       };
-      trabajador.onerror = (e) => mal(e);
+      trabajador.onerror = (e) => mal(e instanceof Error ? e : new Error(e.message || 'hilo'));
     });
+    hilo.listo.catch(() => {});
     trabajador.postMessage({ tipo: 'iniciar', base: new URL('./', location.href).href });
     return hilo;
   }
@@ -67,13 +106,18 @@ class Motor {
       const tarea = this.cola.shift();
       hilo.ocupado = true;
       this.esperando.set(tarea.id, tarea);
-      hilo.listo.then(() => hilo.trabajador.postMessage({ tipo: 'analizar', id: tarea.id, archivo: tarea.archivo }));
+      hilo.trabajador.postMessage({ tipo: 'analizar', id: tarea.id, archivo: tarea.archivo });
     }
   }
 }
 
 const motor = new Motor();
-motor.listo.catch(() => mostrarProgreso('Este navegador no puede correr el reconocimiento. Probá con Chrome, Edge, Firefox o Safari actualizados.', 0));
+let motorRoto = false;
+motor.listo.catch(() => {
+  motorRoto = true;
+  mostrarProgreso('Este navegador no puede correr el reconocimiento. Actualizá el iPhone (iOS 16.4 o más nuevo) o probá con Chrome, Edge, Firefox o Safari actualizados.', 0);
+  for (const tarea of motor.cola.splice(0)) tarea.mal(new Error('sin-motor'));
+});
 
 // ---------- Paso 1: todas las fotos ----------
 $('elegir-fotos').addEventListener('change', (e) => cargarFotos(desdeArchivos(e.target.files)));
@@ -149,6 +193,32 @@ function cargarFotos(nuevas) {
   actualizar();
 }
 
+const MINIATURAS_A_LA_VISTA = 12;
+let verTodasLasFotos = false;
+function dibujarCargadas() {
+  const fotos = estado.fotos;
+  $('cargadas').hidden = !fotos.length;
+  const visibles = verTodasLasFotos ? fotos : fotos.slice(0, MINIATURAS_A_LA_VISTA);
+  $('cargadas-grilla').replaceChildren(...visibles.map((f) => {
+    const item = document.createElement('div');
+    item.className = 'cargada' + (f.error ? ' cargada--error' : f.listo ? '' : ' cargada--esperando');
+    item.title = f.error ? `${f.nombre}: no se pudo leer` : f.nombre;
+    if (f.vista) item.innerHTML = `<img src="${f.vista}" alt="">`;
+    else if (f.error) item.textContent = 'Sin leer';
+    if (f.listo && !f.error) {
+      const n = document.createElement('span');
+      n.className = 'cargada__caras';
+      n.textContent = f.caras.length === 1 ? '1 cara' : `${f.caras.length} caras`;
+      item.append(n);
+    }
+    return item;
+  }));
+  const resto = fotos.length - visibles.length;
+  $('cargadas-mas').hidden = resto <= 0 && !verTodasLasFotos;
+  $('cargadas-mas').textContent = verTodasLasFotos ? 'Ver menos' : `Ver las ${fotos.length} fotos`;
+}
+$('cargadas-mas').addEventListener('click', () => { verTodasLasFotos = !verTodasLasFotos; dibujarCargadas(); });
+
 function mostrarProgreso(texto, fraccion) {
   $('progreso').hidden = false;
   $('progreso-texto').textContent = texto;
@@ -160,6 +230,7 @@ function actualizarProgreso() {
   if (!total) return;
   const listas = estado.fotos.filter((f) => f.listo).length;
   const errores = estado.fotos.filter((f) => f.error === 'formato').length;
+  const fallas = estado.fotos.filter((f) => f.error && f.error !== 'formato').length;
   const caras = estado.fotos.reduce((n, f) => n + f.caras.length, 0);
   let texto = listas < total
     ? `Analizando ${listas} de ${total} fotos. ${caras} caras encontradas.`
@@ -167,8 +238,11 @@ function actualizarProgreso() {
   if (estado.porBajar) texto += ` Bajando de Drive: faltan ${estado.porBajar}.`;
   if (estado.fallasDrive) texto += ` ${estado.fallasDrive} de Drive no se pudieron bajar.`;
   if (errores) texto += ` ${errores} no se pudieron leer (por ejemplo HEIC fuera de Safari): convertilas a JPG.`;
-  mostrarProgreso(texto, listas / total);
+  if (fallas) texto += ` ${fallas} no se pudieron analizar.`;
+  if (!motorRoto) mostrarProgreso(texto, listas / total);
   $('boton-separar').disabled = listas < total || caras === 0;
+  $('por-que-separar').textContent = listas < total ? `Se activa cuando termine de analizar (${listas} de ${total}).`
+    : caras === 0 ? 'No encontré caras claras en estas fotos.' : '';
 }
 
 // ---------- Paso 2: persona a buscar ----------
@@ -321,6 +395,9 @@ $('boton-separar').addEventListener('click', () => {
     .map((p, i) => ({ ...p, nombre: `Persona ${String(i + 1).padStart(2, '0')}` }));
   mostrarVista('personas');
   dibujarPersonas();
+  if (matchMedia('(max-width: 899px)').matches) {
+    requestAnimationFrame(() => $('personas').scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }
 });
 $('volver-busqueda').addEventListener('click', () => { mostrarVista('busqueda'); actualizar(); });
 
@@ -364,6 +441,7 @@ function actualizar() {
   requestAnimationFrame(() => {
     pendiente = false;
     actualizarProgreso();
+    dibujarCargadas();
     dibujarReferencias();
     const hayBusqueda = estado.fotos.length && estado.referencias.length;
     if (!$('personas').hidden) return;
