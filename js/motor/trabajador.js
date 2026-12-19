@@ -10,7 +10,7 @@ import { embedding } from './reconocedor.js';
 import { nitidez, desvioPerfil, distanciaOjos } from './calidad.js';
 
 const LADO_BUSQUEDA = 1600;   // para ENCONTRAR caras alcanza con esto (mas rapido)
-const LADO_ORIGINAL = 4096;   // para RECONOCERLAS se recorta de la foto grande
+const LADO_ORIGINAL = 8192;   // las caras se recortan de la foto entera; solo se achica si es gigante (no gana tiempo: abrir igual la decodifica toda)
 const TAM_MINIMO = 36;        // caras mas chicas (en la imagen de busqueda) se ignoran
 const LADO_VISTA = 640;       // miniatura de la foto para mostrar en la pagina
 
@@ -26,14 +26,27 @@ async function iniciar(base) {
   reconocedor = await ort.InferenceSession.create(`${base}modelos/face_recognition_sface_2021dec.onnx`, opciones);
 }
 
-async function analizar(archivo) {
+async function analizar(archivo, { espejo = false } = {}) {
+  const t = { inicio: performance.now() }, marca = (k) => { t[k] = performance.now(); };
   let foto;
   try {
     foto = await createImageBitmap(archivo, { imageOrientation: 'from-image' });
   } catch {
     throw new Error('formato');  // p. ej. HEIC en navegadores que no lo leen
   }
-  const original = await achicar(foto, LADO_ORIGINAL);
+  marca('abrir');
+  let original = foto;
+  try {
+    original = await achicar(foto, LADO_ORIGINAL);
+    return await analizarAbierta(foto, original, t, marca, espejo);
+  } finally {   // libera la foto abierta ya (con 2 hilos y fotos de 24 MP la memoria del celular importa)
+    if (original !== foto) original.close();
+    foto.close();
+  }
+}
+
+async function analizarAbierta(foto, original, t, marca, espejo) {
+  marca('achicar');
   const escala = Math.min(1, LADO_BUSQUEDA / Math.max(original.width, original.height));
   const w = Math.round(original.width * escala), h = Math.round(original.height * escala);
   const pw = Math.ceil(w / 32) * 32, ph = Math.ceil(h / 32) * 32;  // YuNet pide multiplos de 32
@@ -43,7 +56,10 @@ async function analizar(archivo) {
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, pw, ph);
   ctx.drawImage(original, 0, 0, w, h);
-  const encontradas = await detectar(ort, detector, aBGRPlanar(ctx.getImageData(0, 0, pw, ph)), pw, ph, w, h);
+  const pixeles = aBGRPlanar(ctx.getImageData(0, 0, pw, ph));
+  marca('preparar');
+  const encontradas = await detectar(ort, detector, pixeles, pw, ph, w, h);
+  marca('detectar');
 
   const caras = [];
   for (const c of encontradas) {
@@ -53,13 +69,17 @@ async function analizar(archivo) {
     const recorte = recortar(original, puntos);
     caras.push({
       caja, puntos, confianza: c.confianza,
-      embedding: await embedding(ort, reconocedor, recorte),
+      embedding: await embedding(ort, reconocedor, recorte, { espejo }),
       nitidez: nitidez(recorte), desvio: desvioPerfil(puntos), ojos: distanciaOjos(puntos),
       miniatura: await miniaturaCara(original, caja),
     });
   }
+  marca('caras');
   const vista = await miniaturaFoto(original);
-  return { ancho: original.width, alto: original.height, vista, caras };
+  marca('vista');
+  const tiempos = {}; let antes = t.inicio;
+  for (const k of ['abrir', 'achicar', 'preparar', 'detectar', 'caras', 'vista']) { tiempos[k] = Math.round(t[k] - antes); antes = t[k]; }
+  return { ancho: original.width, alto: original.height, vista, caras, tiempos, tamOriginal: [foto.width, foto.height] };
 }
 
 async function achicar(imagen, lado) {
@@ -110,7 +130,7 @@ export async function atender(data, responder) {
       await iniciar(data.base);
       responder({ tipo: 'listo' });
     } else if (data.tipo === 'analizar') {
-      const resultado = await analizar(data.archivo);
+      const resultado = await analizar(data.archivo, { espejo: data.espejo });
       responder({ tipo: 'resultado', id: data.id, resultado });
     }
   } catch (error) {

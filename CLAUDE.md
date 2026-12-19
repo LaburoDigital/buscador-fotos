@@ -21,6 +21,11 @@ Todo corre en el navegador: las fotos nunca salen del dispositivo y no hay servi
   Plan B (`HiloLocal` en `app.js`): si el hilo no arranca (Safari sin OffscreenCanvas en hilos, iOS < 16.4,
   o el WebKit de Playwright en Windows), el mismo `trabajador.js` corre en la página con un OffscreenCanvas
   hecho sobre `<canvas>`. `__motor.planB` dice si se está usando.
+- Velocidad (medido 19/12/2026, 14 fotos de 12 y 24 MP, Edge emulando celular: 24 s -> 12,5 s):
+  2 hilos si hay 4 nucleos o mas, tambien en el celular (`?hilos=N` para medir); las fotos del evento sin la pasada
+  espejada de SFace (cambia el parecido < 0,03), la foto de referencia con espejo; las caras se recortan de la foto
+  abierta (achicar antes no ahorra: abrirla igual la decodifica entera). Cada resultado trae `tiempos` por etapa.
+  Mientras analiza la pantalla no se apaga (Wake Lock: con el iPhone bloqueado Safari frena) y el progreso dice cuanto falta.
 - En el paso 1 se ven las fotos cargadas (12 y "Ver las N fotos") con cuántas caras tiene cada una;
   debajo de "Separar por personas" se dice por qué está gris; en el celular, al separar, la vista baja a las carpetas.
 - `js/agrupador.js`: DBSCAN sobre caras buenas (similitud >= 0.5, nunca dos caras de la misma foto juntas),

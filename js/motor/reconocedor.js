@@ -1,14 +1,17 @@
 // Reconocedor: red SFace (licencia Apache 2.0, OpenCV Zoo).
 // Convierte una cara enderezada de 112x112 en 128 numeros (el "embedding").
-// Truco estandar: tambien se calcula con la cara espejada y se promedian.
+// Con espejo: tambien se calcula con la cara espejada y se promedian (un poco mas preciso, el doble de trabajo).
+// Se usa para la foto de la persona a buscar; las fotos del evento van sin espejo para que cargar sea rapido
+// (medido: el parecido cambia menos de 0,03, lejos de los umbrales).
 
 import { LADO } from './alineacion.js';
 
-export async function embedding(ort, sesion, recorte) {
+export async function embedding(ort, sesion, recorte, { espejo = true } = {}) {
   const normal = await correr(ort, sesion, recorte.data, false);
-  const espejo = await correr(ort, sesion, recorte.data, true);
+  if (!espejo) return normal;
+  const espejada = await correr(ort, sesion, recorte.data, true);
   const suma = new Float32Array(normal.length);
-  for (let i = 0; i < suma.length; i++) suma[i] = normal[i] + espejo[i];
+  for (let i = 0; i < suma.length; i++) suma[i] = normal[i] + espejada[i];
   return normalizar(suma);
 }
 

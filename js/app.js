@@ -49,8 +49,9 @@ class HiloLocal {
 
 class Motor {
   constructor() {
-    const movil = matchMedia('(pointer: coarse)').matches;
-    const cantidad = !movil && (navigator.hardwareConcurrency || 1) >= 4 ? 2 : 1;
+    // 2 hilos si hay 4 nucleos o mas (tambien en el celular: el iPhone tiene 6). Cada hilo carga los modelos (~40 MB).
+    const pedidos = Number(new URLSearchParams(location.search).get('hilos'));   // solo para medir
+    const cantidad = pedidos >= 1 && pedidos <= 4 ? pedidos : (navigator.hardwareConcurrency || 1) >= 4 ? 2 : 1;
     this.cola = [];
     this.esperando = new Map();
     this.contador = 0;
@@ -92,9 +93,9 @@ class Motor {
     return hilo;
   }
 
-  analizar(archivo, { urgente = false } = {}) {
+  analizar(archivo, { urgente = false, espejo = false } = {}) {
     return new Promise((ok, mal) => {
-      const tarea = { id: this.contador++, archivo, ok, mal };
+      const tarea = { id: this.contador++, archivo, espejo, ok, mal };
       urgente ? this.cola.unshift(tarea) : this.cola.push(tarea);
       this.siguiente();
     });
@@ -106,7 +107,7 @@ class Motor {
       const tarea = this.cola.shift();
       hilo.ocupado = true;
       this.esperando.set(tarea.id, tarea);
-      hilo.trabajador.postMessage({ tipo: 'analizar', id: tarea.id, archivo: tarea.archivo });
+      hilo.trabajador.postMessage({ tipo: 'analizar', id: tarea.id, archivo: tarea.archivo, espejo: tarea.espejo });
     }
   }
 }
@@ -178,18 +179,22 @@ function cargarFotos(nuevas) {
   if (!nuevas.length) return;
   const yaEstan = new Set(estado.fotos.map((f) => f.ruta + f.archivo.size));
   const agregar = nuevas.filter((f) => !yaEstan.has(f.ruta + f.archivo.size));
+  if (estado.fotos.every((f) => f.listo)) Object.assign(tanda, { inicio: performance.now(), yaListas: estado.fotos.length });
   for (const f of agregar) {
     const foto = { ...f, id: estado.fotos.length, listo: false, error: null, caras: [] };
     estado.fotos.push(foto);
     motor.analizar(f.archivo).then((r) => {
       foto.vista = URL.createObjectURL(r.vista);
       foto.ancho = r.ancho; foto.alto = r.alto;
+      foto.tiempos = r.tiempos;
       foto.caras = r.caras.map((c) => ({ ...c, foto: foto.id, miniatura: URL.createObjectURL(c.miniatura) }));
     }).catch((error) => { foto.error = error.message; })
       .finally(() => { foto.listo = true; actualizar(); });
   }
   estado.personas = [];
   $('personas').hidden = true;   // fotos nuevas: hay que volver a separar
+  actualizarProgreso();          // ya mismo (con el plan B la pagina queda ocupada analizando)
+  dibujarCargadas();
   actualizar();
 }
 
@@ -225,15 +230,43 @@ function mostrarProgreso(texto, fraccion) {
   $('progreso-relleno').style.width = `${Math.round(fraccion * 100)}%`;
 }
 
+// Mientras analiza, la pantalla no se apaga: con el celular bloqueado Safari frena el analisis.
+let bloqueoPantalla = null;
+function pantallaPrendida(prender) {
+  if (prender && !bloqueoPantalla && navigator.wakeLock && document.visibilityState === 'visible') {
+    bloqueoPantalla = navigator.wakeLock.request('screen')
+      .then((b) => { b.addEventListener('release', () => { bloqueoPantalla = null; }); return b; })
+      .catch(() => { bloqueoPantalla = null; });
+  } else if (!prender && bloqueoPantalla) {
+    bloqueoPantalla.then((b) => b?.release());
+    bloqueoPantalla = null;
+  }
+}
+document.addEventListener('visibilitychange', () => actualizar());   // al volver a la pagina se vuelve a pedir
+
+// Tiempo que falta: lo que se tardo desde que arranco la tanda, repartido entre las fotos ya listas
+// (con 2 hilos terminan de a pares, asi que no sirve medir entre una y la siguiente).
+const tanda = { inicio: 0, yaListas: 0 };
+function faltan(listas, total) {
+  const hechas = listas - tanda.yaListas;
+  if (hechas < 2) return '';
+  const porFoto = (performance.now() - tanda.inicio) / hechas;
+  const segundos = Math.round((porFoto * (total - listas)) / 1000);
+  if (segundos < 10) return ' Ya casi.';
+  if (segundos < 60) return ` Faltan unos ${Math.ceil(segundos / 10) * 10} segundos.`;
+  return ` Faltan unos ${Math.round(segundos / 60)} min.`;
+}
+
 function actualizarProgreso() {
   const total = estado.fotos.length + estado.porBajar;
   if (!total) return;
   const listas = estado.fotos.filter((f) => f.listo).length;
+  pantallaPrendida(listas < total);
   const errores = estado.fotos.filter((f) => f.error === 'formato').length;
   const fallas = estado.fotos.filter((f) => f.error && f.error !== 'formato').length;
   const caras = estado.fotos.reduce((n, f) => n + f.caras.length, 0);
   let texto = listas < total
-    ? `Analizando ${listas} de ${total} fotos. ${caras} caras encontradas.`
+    ? `Analizando ${listas} de ${total} fotos. ${caras} caras encontradas.${faltan(listas, total)} Dejá esta pantalla abierta.`
     : `${total} fotos analizadas, ${caras} caras encontradas.`;
   if (estado.porBajar) texto += ` Bajando de Drive: faltan ${estado.porBajar}.`;
   if (estado.fallasDrive) texto += ` ${estado.fallasDrive} de Drive no se pudieron bajar.`;
@@ -252,7 +285,7 @@ $('elegir-referencia').addEventListener('change', async (e) => {
   if (!archivo) return;
   avisoReferencia('Buscando la cara en la foto...');
   try {
-    const r = await motor.analizar(archivo, { urgente: true });
+    const r = await motor.analizar(archivo, { urgente: true, espejo: true });
     const caras = r.caras.map((c) => ({ ...c, miniatura: URL.createObjectURL(c.miniatura) }));
     if (!caras.length) return avisoReferencia('No encontré ninguna cara clara en esa foto. Probá con una más cerca y de frente.');
     avisoReferencia('');
