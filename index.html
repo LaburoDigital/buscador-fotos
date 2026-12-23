@@ -5,14 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Encontrá tus fotos</title>
   <meta name="description" content="Encontrá en qué fotos de un partido, una fiesta o un viaje aparece alguien, con una foto de su cara. Todo se procesa en tu dispositivo.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%231e4a38%22/%3E%3Cpath d=%22M16 4v24%22 stroke=%22%23f6f8f4%22 stroke-width=%222%22/%3E%3C/svg%3E">
+  <meta name="theme-color" content="#1e4a38">
+  <link rel="icon" href="iconos/icono.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="iconos/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="css/estilos.css">
 </head>
 <body>
   <header class="cabecera">
     <div class="contenedor">
       <h1>Encontrá tus fotos</h1>
-      <p class="cabecera__texto">Subí las fotos de un partido, una fiesta o un viaje y una foto clara de la persona: te muestra en cuáles aparece. Las fotos no salen de tu dispositivo.</p>
+      <p class="cabecera__texto">Elegí las fotos de un partido, una fiesta o un viaje y tocá tu cara: te muestra en cuáles aparecés. Las fotos no salen de tu dispositivo.</p>
     </div>
   </header>
 
@@ -24,19 +27,21 @@
           <p id="texto-soltar">Arrastrá la carpeta acá, o elegí:</p>
           <div class="botones">
             <label class="boton boton--principal">
-              <input type="file" id="elegir-fotos" accept="image/*" multiple hidden>
+              <input type="file" id="elegir-fotos" class="oculto" accept="image/*" multiple>
               Elegir fotos
             </label>
             <label class="boton" id="boton-carpeta">
-              <input type="file" id="elegir-carpeta" webkitdirectory multiple hidden>
+              <input type="file" id="elegir-carpeta" class="oculto" webkitdirectory multiple>
               Elegir carpeta
             </label>
             <button class="boton" id="boton-drive" type="button" hidden>Desde Google Drive</button>
           </div>
         </div>
+        <p class="nota nota--debajo" id="aviso-descarga" hidden></p>
         <div class="progreso" id="progreso" hidden>
           <div class="progreso__barra"><div class="progreso__relleno" id="progreso-relleno"></div></div>
           <p class="progreso__texto" id="progreso-texto" aria-live="polite"></p>
+          <button class="boton" id="reintentar" type="button" hidden>Reintentar</button>
         </div>
         <div class="cargadas" id="cargadas" hidden>
           <div class="cargadas__grilla" id="cargadas-grilla"></div>
@@ -45,38 +50,36 @@
       </section>
 
       <section class="paso" id="paso-persona">
-        <h2><span class="paso__numero">2</span> Persona a buscar</h2>
-        <p class="nota">Una foto donde la cara se vea bien. Podés sumar varias (de frente, de costado) para que encuentre más.</p>
-        <div class="referencias" id="referencias"></div>
-        <label class="boton boton--principal" id="boton-referencia">
-          <input type="file" id="elegir-referencia" accept="image/*" hidden>
-          Agregar foto de la persona
-        </label>
-        <p class="aviso" id="aviso-referencia" role="status" hidden></p>
-      </section>
-
-      <section class="paso" id="paso-separar">
-        <h2><span class="paso__numero">3</span> Separar por personas</h2>
-        <p class="nota">Arma una carpeta por cada persona que aparece con la cara clara, aunque sea en una sola foto.</p>
-        <button class="boton" id="boton-separar" disabled>Separar por personas</button>
-        <p class="aviso" id="por-que-separar" role="status">Primero elegí las fotos.</p>
+        <h2><span class="paso__numero">2</span> Tocá tu cara</h2>
+        <p class="nota" id="nota-caras">Cuando termine de analizar, acá aparece una cara por persona. Tocá la tuya para ver tus fotos.</p>
+        <div class="caras" id="caras" role="group" aria-label="Caras encontradas"></div>
+        <button class="boton boton--texto" id="caras-mas" type="button" hidden></button>
+        <div class="otra-forma">
+          <p class="nota">¿No te encontrás o salís poco claro? Agregá una foto tuya donde se vea bien la cara.</p>
+          <div class="referencias" id="referencias"></div>
+          <label class="boton" id="boton-referencia">
+            <input type="file" id="elegir-referencia" class="oculto" accept="image/*">
+            Agregar una foto de la persona
+          </label>
+          <p class="aviso" id="aviso-referencia" role="status" hidden></p>
+        </div>
+        <div class="otra-forma">
+          <p class="nota">O armá una carpeta por cada persona, aunque aparezca en una sola foto.</p>
+          <button class="boton" id="boton-separar" type="button" disabled>Separar por personas</button>
+          <p class="aviso" id="por-que-separar" role="status">Primero elegí las fotos.</p>
+        </div>
       </section>
     </section>
 
     <section class="resultados" id="resultados" aria-live="polite">
       <div class="vacio" id="vacio">
         <p class="vacio__titulo">Todavía no hay resultados</p>
-        <p>Elegí las fotos y agregá una foto de la persona para empezar.</p>
+        <p>Elegí las fotos y, cuando termine de analizar, tocá tu cara.</p>
       </div>
 
       <div id="busqueda" hidden>
         <div class="resultados__cabecera">
-          <h2 id="titulo-resultados">Resultados</h2>
-          <div class="exigencia">
-            <label for="exigencia">Exigencia</label>
-            <input type="range" id="exigencia" min="36" max="70" value="48">
-            <output id="exigencia-valor" for="exigencia">48</output>
-          </div>
+          <h2 id="titulo-resultados">Fotos de esta persona</h2>
         </div>
         <h3 class="subtitulo">Seguras <span id="cuenta-seguras"></span></h3>
         <div class="grilla" id="grilla-seguras"></div>
@@ -84,8 +87,10 @@
         <p class="nota">Se parecen pero no tanto. Tocá una y confirmá si es o no.</p>
         <div class="grilla" id="grilla-posibles"></div>
         <div class="acciones">
-          <button class="boton boton--principal" id="descargar-seguras" disabled>Descargar fotos</button>
+          <button class="boton boton--principal" id="guardar-fotos" type="button" hidden>Guardar en Fotos</button>
+          <button class="boton boton--principal" id="descargar-seguras" type="button" disabled>Descargar fotos</button>
         </div>
+        <p class="aviso" id="aviso-guardar" role="status"></p>
       </div>
 
       <div id="personas" hidden>
@@ -121,6 +126,11 @@
       <form method="dialog"><button class="boton boton--texto">Cerrar</button></form>
     </div>
   </dialog>
+
+  <div class="flotante" id="deshacer" role="status" hidden>
+    <span id="deshacer-texto">Foto sacada.</span>
+    <button class="boton boton--texto boton--claro" id="deshacer-boton" type="button">Deshacer</button>
+  </div>
 
   <footer class="pie contenedor">
     <p>Usa los modelos YuNet y SFace de OpenCV. Nada se sube a internet: todo pasa en este navegador.</p>

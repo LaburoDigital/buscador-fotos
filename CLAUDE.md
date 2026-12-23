@@ -26,8 +26,23 @@ Todo corre en el navegador: las fotos nunca salen del dispositivo y no hay servi
   espejada de SFace (cambia el parecido < 0,03), la foto de referencia con espejo; las caras se recortan de la foto
   abierta (achicar antes no ahorra: abrirla igual la decodifica entera). Cada resultado trae `tiempos` por etapa.
   Mientras analiza la pantalla no se apaga (Wake Lock: con el iPhone bloqueado Safari frena) y el progreso dice cuanto falta.
-- En el paso 1 se ven las fotos cargadas (12 y "Ver las N fotos") con cuántas caras tiene cada una;
-  debajo de "Separar por personas" se dice por qué está gris; en el celular, al separar, la vista baja a las carpetas.
+- En el paso 1 se ven las fotos cargadas (12 y "Ver las N fotos") con cuántas caras tiene cada una.
+- Paso 2 unificado (23/12): al terminar de analizar se agrupan las caras solas y se muestra una cara por persona;
+  tocar la tuya pone sus caras como referencia y sus fotos en "Seguras". La foto propia ("Agregar una foto de la persona")
+  queda como opción. "Separar por personas" muestra esas mismas personas como carpetas.
+- Modelos (~50 MB): `js/motor/recursos.js` los baja una vez con progreso ("Preparando el reconocimiento") y los guarda
+  en IndexedDB (`buscador-fotos`); los hilos los reciben ya bajados. Se empieza a bajar al tocar Elegir fotos / Drive,
+  no al abrir la página (antes avisa los MB). No van en la caché del service worker: Swole y jarvis-app borran
+  todas las cachés ajenas del dominio al actualizarse.
+- `sw.js`: guarda solo la página (no modelos) en cajas `buscador-fotos-vN`, borra solo las suyas, atiende solo
+  /buscador-fotos/ y se rearma sola si otra app le borra la caja. Solo se registra con `isSecureContext`.
+  Con cada cambio en los archivos, subir `V` en `sw.js`.
+- "No es" saca la foto con aviso "Deshacer" (8 s). En las seguras no se ve el número de parecido (sí para lector
+  de pantalla); el control "Exigencia" se sacó: umbral fijo 0,48.
+- Guardar en el celular: "Guardar en Fotos" (iPhone) / "Compartir o guardar" (Android) con la hoja de compartir,
+  de a 30 fotos por toque. Con fotos de Drive, un toque baja las originales y el siguiente abre la hoja.
+- `prueba.mjs`: prueba de punta a punta (compu, Android y iPhone emulados, sin conexión, convivencia con una Swole falsa).
+  `FOTOS=carpeta PW=<playwright> node prueba.mjs`.
 - `js/agrupador.js`: DBSCAN sobre caras buenas (similitud >= 0.5, nunca dos caras de la misma foto juntas),
   después suma las dudosas a un grupo si se parecen >= 0.55, y las sueltas quedan como persona propia.
 - `js/fuentes/`: de dónde salen las fotos. Toda fuente devuelve `[{ nombre, ruta, archivo: Blob }]`
@@ -39,7 +54,7 @@ Todo corre en el navegador: las fotos nunca salen del dispositivo y no hay servi
 - `vendor/`: onnxruntime-web 1.20.1 (wasm) y fflate. `modelos/`: YuNet 2026may (MIT) y SFace 2021dec (Apache 2.0),
   a SFace se le sacaron las initializers de las entradas (mismo resultado, sin advertencias).
 - Umbrales de calidad: nitidez (varianza del Laplaciano) >= 60, desvío de perfil <= 0.45, distancia entre ojos >= 24 px.
-  "Seguras" desde la exigencia elegida (36 a 70, por defecto 48); "posibles" desde 0.36.
+  "Seguras" desde 0.48 (o del grupo de la cara tocada, o confirmadas); "posibles" desde 0.36.
 
 Necesita servirse por HTTP (módulos y worker): abrir con doble clic no funciona.
 Local: `python -m http.server 8000` en esta carpeta y entrar a http://localhost:8000.

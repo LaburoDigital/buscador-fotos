@@ -16,14 +16,16 @@ const LADO_VISTA = 640;       // miniatura de la foto para mostrar en la pagina
 
 let detector, reconocedor;
 
-async function iniciar(base) {
+// `recursos` trae los modelos y el wasm ya bajados (recursos.js, en la pagina): el hilo no pide nada a internet.
+async function iniciar(recursos) {
   if (typeof OffscreenCanvas === 'undefined') throw new Error('sin-offscreen');
   ort.env.logLevel = 'error';
   ort.env.wasm.wasmPaths = new URL('../../vendor/ort/', import.meta.url).href;
+  ort.env.wasm.wasmBinary = recursos.wasm;
   ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
   const opciones = { executionProviders: ['wasm'], graphOptimizationLevel: 'all', logSeverityLevel: 3 };
-  detector = await ort.InferenceSession.create(`${base}modelos/face_detection_yunet_2026may.onnx`, opciones);
-  reconocedor = await ort.InferenceSession.create(`${base}modelos/face_recognition_sface_2021dec.onnx`, opciones);
+  detector = await ort.InferenceSession.create(new Uint8Array(recursos.detector), opciones);
+  reconocedor = await ort.InferenceSession.create(new Uint8Array(recursos.reconocedor), opciones);
 }
 
 async function analizar(archivo, { espejo = false } = {}) {
@@ -127,7 +129,7 @@ async function miniaturaFoto(imagen) {
 export async function atender(data, responder) {
   try {
     if (data.tipo === 'iniciar') {
-      await iniciar(data.base);
+      await iniciar(data.recursos);
       responder({ tipo: 'listo' });
     } else if (data.tipo === 'analizar') {
       const resultado = await analizar(data.archivo, { espejo: data.espejo });
