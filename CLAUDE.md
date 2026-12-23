@@ -59,11 +59,25 @@ Todo corre en el navegador: las fotos nunca salen del dispositivo y no hay servi
 Necesita servirse por HTTP (módulos y worker): abrir con doble clic no funciona.
 Local: `python -m http.server 8000` en esta carpeta y entrar a http://localhost:8000.
 
+## Dónde está el código
+
+- Repo: GitHub `LaburoDigital/buscador-fotos`. Publicado con Pages en https://laburodigital.github.io/buscador-fotos
+  (sale de `main`). La clave de Drive está en `js/fuentes/drive-config.js`: no borrarla ni cambiarla.
+- Al arrancar una sesión: leer `DONDE-QUEDE.md` y trabajar en una rama, nunca directo en `main`.
+- El dominio laburodigital.github.io es compartido con otras apps (Swole, pedido listo, jarvis-app):
+  el service worker del buscador nunca puede borrar cachés que no empiecen con `buscador-fotos-`,
+  ni atender pedidos fuera de /buscador-fotos/. No tocar los repos de las otras apps.
+
 ## Cómo trabajar con Juan
 
-- Respuestas cortas y directas, en español rioplatense, sin relleno. Marcar certeza: [Cierto], [Probable], [Adivinando].
-- Antes de construir algo nuevo, charlarlo y definirlo; recién después programarlo.
-- Al cambiar algo, proponer también qué sacar o unificar para no dejar código muerto.
+- Juan usa todo desde el iPhone. Pensar primero en el celular.
+- Probar sola antes de pedirle algo: vista iPhone (WebKit) y Android (Chrome) con `prueba.mjs` y capturas.
+  La compu de Juan solo si es 100 % necesario.
+- No publicar a `main` (ni hacer público nada: repo, Pages, OAuth) sin su OK explícito.
+- Revisar la app desde todos los puntos: iPhone, Android, escritorio, sin conexión, Drive, accesibilidad,
+  y que no rompa las otras apps del dominio.
+- Al cambiar algo, proponer también qué sacar o unificar, no solo agregar. No dejar código muerto.
+- Pocas preguntas: decidir lo razonable, decir qué se decidió y seguir. Preguntar solo lo que es de él.
+- Hablarle en rioplatense, corto y directo, sin relleno. Marcar certeza: [Cierto], [Probable], [Adivinando].
 - Diseño: sobrio, sin emojis, nada llamativo.
-- Publicar o hacer público algo (repo, Pages, OAuth) solo con su OK explícito.
-- Probar en el navegador después de cada cambio (34 fotos de prueba: ~30 s, 98 caras).
+- Al terminar: recordarle que lo pruebe en su iPhone y que anote las fallas; actualizar `DONDE-QUEDE.md`.
