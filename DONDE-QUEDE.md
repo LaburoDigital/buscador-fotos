@@ -1,6 +1,7 @@
 # Dónde quedé
 
-Última sesión: 23/12/2026. Rama: `mejoras-23-12` (sin publicar; `main` sigue en la versión del 19/12).
+Última sesión: 23/12/2026. Publicado en `main` el 24/12 con el OK de Juan (rama `mejoras-23-12` igual a `main`).
+Revisado ya publicado en compu, Android e iPhone emulados y sin conexión: todo bien.
 
 ## Qué se hizo el 23/12
 
@@ -22,7 +23,7 @@
 1. Que Juan lo pruebe en su iPhone real con un evento de 200+ fotos: tiempo, que Safari no recargue
    la página, que "Guardar en Fotos" ofrezca "Guardar N imágenes" y las ponga en Fotos.
 2. Drive de punta a punta en el iPhone (elegir carpeta, analizar, guardar originales).
-3. Con lo que salga de eso: arreglar y, con su OK, pasar la rama a `main`.
+3. Con lo que salga de eso: arreglar en una rama nueva y, con su OK, pasar a `main`.
 4. Pendiente de la revisión, sin hacer: modelo int8 (~10 MB en vez de 39) si encuentra lo mismo;
    sacar "Es esta persona" en las seguras; modo prueba de Google (cargar amigos como testers o verificar la app).
 5. El arreglo del `sw.js` de Swole lo hace la sesión de Swole: no tocarlo desde acá.
